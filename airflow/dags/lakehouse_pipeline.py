@@ -12,8 +12,8 @@ def load_bronze():
     from health_lakehouse.ingestion.fhir_loader import load_fhir_folder
 
     result = load_fhir_folder(
-        PROJECT / "data" / "raw" / "synthea",
-        source_system="synthea_r4_100",
+        PROJECT / "data" / "raw" / "synthea_1k",
+        source_system="synthea_r4_1k",
     )
     print(result)
     if result["status"] != "COMPLETED":

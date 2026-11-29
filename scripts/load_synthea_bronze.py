@@ -8,8 +8,8 @@ from health_lakehouse.ingestion.fhir_loader import load_fhir_folder
 
 
 def main():
-    folder = PROJECT_ROOT / "data" / "raw" / "synthea"
-    result = load_fhir_folder(folder, source_system="synthea_r4_100")
+    folder = PROJECT_ROOT / "data" / "raw" / "synthea_1k"
+    result = load_fhir_folder(folder, source_system="synthea_r4_1k")
     print("BRONZE LOAD RESULT")
     for key, value in result.items():
         print(f"{key}: {value}")

@@ -77,6 +77,7 @@ def load_fhir_folder(folder, source_system):
                 with engine.begin() as conn:
                     conn.execute(INSERT_RESOURCE, rows)
                 loaded += len(rows)
+                print(f"loaded {loaded} so far ({path.name})", flush=True)
         status = "COMPLETED"
     except Exception as error:
         status = "FAILED"
