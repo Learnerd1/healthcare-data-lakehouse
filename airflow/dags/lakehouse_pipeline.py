@@ -37,10 +37,15 @@ with DAG(
         python_callable=run_sql_file,
         op_args=["sql/silver/create_silver.sql"],
     )
+    quality = PythonOperator(
+        task_id="data_quality_checks",
+        python_callable=run_sql_file,
+        op_args=["sql/silver/data_quality_checks.sql"],
+    )
     gold = PythonOperator(
         task_id="build_gold",
         python_callable=run_sql_file,
         op_args=["sql/gold/create_gold.sql"],
     )
 
-    bronze >> silver >> gold
+    bronze >> silver >> quality >> gold
