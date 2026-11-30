@@ -15,7 +15,7 @@ services:
 
     networks:
       default:
-      airflow_network:
+      lakehouse_net:
         aliases:
           - warehouse-db
 
@@ -25,10 +25,25 @@ services:
       timeout: 5s
       retries: 5
 
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: healthcare-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
+    ports:
+      - "5055:80"
+    volumes:
+      - healthcare_pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      warehouse-db:
+        condition: service_healthy
+
 networks:
-  airflow_network:
+  lakehouse_net:
     external: true
-    name: lakehouse_net
 
 volumes:
   healthcare_warehouse_data:
+  healthcare_pgadmin_data:
