@@ -136,25 +136,78 @@ healthcare-data-lakehouse/
 
 ## Project Status
 
-**Currently under development.**
+**Currently under development.** Working so far:
 
-The initial project setup includes:
+- Git and GitHub repository.
+- PostgreSQL 16 warehouse in Docker with Bronze, Silver and Gold schemas.
+- Python connection module, FHIR loader and reference data (CSV) loader.
+- Bronze ingestion of Synthea FHIR R4 (1,000 patient sample) and the LOINC table.
+- Silver tables for patients, encounters, observations, patient metrics and LOINC codes.
+- 12 data quality checks, with results saved in the database.
+- Gold reporting tables used by a Power BI dashboard.
+- Apache Airflow DAG that runs the whole pipeline.
+- Pytest tests against the warehouse.
 
-- Git and GitHub repository configuration.
-- Project directory structure.
-- Docker-based PostgreSQL infrastructure.
-- Initial Bronze, Silver, and Gold database schemas.
-- Python environment and database connectivity components.
+Still to do:
 
-The subsequent implementation stages will cover:
+- NHFR facility data ingestion (API access requested).
+- SNOMED CT integration (licence to be checked).
+- More Silver and Gold models (conditions, procedures, medications).
+- Documentation of the data model and pipeline.
 
-- Integration of PostgreSQL with the existing Apache Airflow environment.
-- Synthea data generation and FHIR R4 ingestion.
-- Bronze, Silver, and Gold pipeline implementation.
-- Clinical terminology integration.
-- Data quality validation and testing.
-- Healthcare data integration and analytics.
+## Current Results
 
+| Layer | Content |
+|---|---|
+| Bronze | 527,113 Synthea FHIR resources from 1,180 patient files, and 112,405 LOINC records. Every load is logged in `bronze.ingestion_batches`. |
+| Silver | 1,180 patients, 46,868 encounters, 259,929 observations, 112,405 LOINC codes. |
+| Data quality | 12 checks (missing values, orphan records, date order, Bronze to Silver counts, LOINC code match). All passed on the latest run. |
+| Gold | `patient_summary`, `patient_demographics` and `encounters_monthly`. |
+
+## Getting Started
+
+Requirements: Docker Desktop, Python 3.12 or later, PowerShell.
+
+1. Copy `docker/warehouse/.env.example` to `docker/warehouse/.env` and set your own username and password.
+2. Create the shared network and start the warehouse:
+
+```powershell
+docker network create lakehouse_net
+cd docker\warehouse
+docker compose up -d
+```
+
+3. Create the schemas and Bronze tables:
+
+```powershell
+cd ..\..
+Get-Content .\sql\create_schemas.sql -Raw | docker exec -i healthcare-warehouse-db sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB'
+```
+
+4. Set up Python:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+5. Download the data into `data/raw/` (not included in this repository): the Synthea sample FHIR R4 files into `data/raw/synthea_1k`, and the LOINC table (free account and licence required) into `data/raw/loinc`.
+6. Start Airflow (web page on `localhost:8085`). Create `airflow/.env` with `WAREHOUSE_USER` and `WAREHOUSE_PASSWORD`, then:
+
+```powershell
+cd airflow
+docker compose up -d
+```
+
+7. Add an Airflow connection named `healthcare_warehouse` (host `warehouse-db`, port `5432`), then run the `lakehouse_pipeline` DAG.
+8. Run the tests:
+
+```powershell
+python -m pytest -v
+```
+
+The raw data files, LOINC files and all `.env` files are excluded from Git.
 ## Expected Outcome
 
 The expected outcome is a functional and reproducible healthcare data engineering platform that demonstrates how clinical and healthcare reference data can be ingested, preserved, standardised, validated, integrated, and transformed into reliable datasets for healthcare analytics, operational reporting, and evidence-based decision-making.
