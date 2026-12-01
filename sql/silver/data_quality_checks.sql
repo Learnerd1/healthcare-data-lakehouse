@@ -61,3 +61,12 @@ FROM (
            ABS((SELECT COUNT(*) FROM bronze.fhir_resources WHERE resource_type = 'Observation')
                - (SELECT COUNT(*) FROM silver.observations))
 ) checks;
+
+INSERT INTO silver.data_quality_results
+    (run_at, check_name, table_name, total_rows, failed_rows, status)
+SELECT CURRENT_TIMESTAMP, 'observation_code_not_in_loinc', 'silver.observations',
+       COUNT(*),
+       COUNT(*) FILTER (WHERE l.loinc_num IS NULL),
+       CASE WHEN COUNT(*) FILTER (WHERE l.loinc_num IS NULL) = 0 THEN 'PASS' ELSE 'FAIL' END
+FROM silver.observations o
+LEFT JOIN silver.loinc_codes l ON l.loinc_num = o.code;
