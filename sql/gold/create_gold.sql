@@ -3,34 +3,19 @@ DROP TABLE IF EXISTS gold.patient_demographics;
 DROP TABLE IF EXISTS gold.encounters_monthly;
 
 CREATE TABLE gold.patient_summary AS
-WITH enc AS (
-    SELECT patient_id,
-           COUNT(*) AS total_encounters,
-           MIN(start_time) AS first_encounter,
-           MAX(start_time) AS last_encounter
-    FROM silver.encounters
-    GROUP BY patient_id
-),
-bmi AS (
-    SELECT DISTINCT ON (patient_id) patient_id, value_number AS latest_bmi
-    FROM silver.observations
-    WHERE code = '39156-5' AND value_number IS NOT NULL
-    ORDER BY patient_id, effective_time DESC
-)
 SELECT
     p.patient_id,
     p.gender,
     p.city,
     p.state,
-    DATE_PART('year', AGE(COALESCE(p.death_date::DATE, CURRENT_DATE), p.birth_date))::INT AS age,
-    (p.death_date IS NOT NULL) AS is_deceased,
-    COALESCE(e.total_encounters, 0) AS total_encounters,
-    e.first_encounter,
-    e.last_encounter,
-    b.latest_bmi
+    m.age,
+    m.is_deceased,
+    m.total_encounters,
+    m.first_encounter,
+    m.last_encounter,
+    m.latest_bmi
 FROM silver.patients p
-LEFT JOIN enc e ON e.patient_id = p.patient_id
-LEFT JOIN bmi b ON b.patient_id = p.patient_id;
+JOIN silver.patient_metrics m ON m.patient_id = p.patient_id;
 
 CREATE TABLE gold.patient_demographics AS
 SELECT

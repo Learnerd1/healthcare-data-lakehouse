@@ -87,3 +87,38 @@ SELECT
 FROM bronze.fhir_resources
 WHERE resource_type = 'Observation'
 ON CONFLICT (observation_id) DO NOTHING;
+
+DROP TABLE IF EXISTS silver.patient_metrics;
+
+CREATE TABLE silver.patient_metrics AS
+WITH ref AS (
+    SELECT MAX(start_time)::DATE AS data_end_date FROM silver.encounters
+),
+enc AS (
+    SELECT patient_id,
+           COUNT(*) AS total_encounters,
+           MIN(start_time) AS first_encounter,
+           MAX(start_time) AS last_encounter
+    FROM silver.encounters
+    GROUP BY patient_id
+),
+bmi AS (
+    SELECT DISTINCT ON (patient_id) patient_id, value_number AS latest_bmi
+    FROM silver.observations
+    WHERE code = '39156-5' AND value_number IS NOT NULL
+    ORDER BY patient_id, effective_time DESC
+)
+SELECT
+    p.patient_id,
+    DATE_PART('year', AGE(COALESCE(p.death_date::DATE, ref.data_end_date), p.birth_date))::INT AS age,
+    (p.death_date IS NOT NULL) AS is_deceased,
+    COALESCE(e.total_encounters, 0) AS total_encounters,
+    e.first_encounter,
+    e.last_encounter,
+    b.latest_bmi
+FROM silver.patients p
+CROSS JOIN ref
+LEFT JOIN enc e ON e.patient_id = p.patient_id
+LEFT JOIN bmi b ON b.patient_id = p.patient_id;
+
+ALTER TABLE silver.patient_metrics ADD PRIMARY KEY (patient_id);
