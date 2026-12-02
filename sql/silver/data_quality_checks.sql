@@ -46,6 +46,11 @@ FROM (
            COUNT(*), COUNT(*) FILTER (WHERE code IS NULL)
     FROM silver.observations
     UNION ALL
+    SELECT 'observation_code_not_in_loinc', 'silver.observations',
+           COUNT(*), COUNT(*) FILTER (WHERE l.loinc_num IS NULL)
+    FROM silver.observations o
+    LEFT JOIN silver.loinc_codes l ON l.loinc_num = o.code
+    UNION ALL
     SELECT 'bronze_silver_patient_count', 'silver.patients',
            (SELECT COUNT(*) FROM bronze.fhir_resources WHERE resource_type = 'Patient'),
            ABS((SELECT COUNT(*) FROM bronze.fhir_resources WHERE resource_type = 'Patient')
@@ -60,13 +65,55 @@ FROM (
            (SELECT COUNT(*) FROM bronze.fhir_resources WHERE resource_type = 'Observation'),
            ABS((SELECT COUNT(*) FROM bronze.fhir_resources WHERE resource_type = 'Observation')
                - (SELECT COUNT(*) FROM silver.observations))
+    UNION ALL
+    SELECT 'condition_orphan_patient', 'silver.conditions',
+           COUNT(*), COUNT(*) FILTER (WHERE p.patient_id IS NULL)
+    FROM silver.conditions c
+    LEFT JOIN silver.patients p ON p.patient_id = c.patient_id
+    UNION ALL
+    SELECT 'condition_missing_code', 'silver.conditions',
+           COUNT(*), COUNT(*) FILTER (WHERE snomed_code IS NULL)
+    FROM silver.conditions
+    UNION ALL
+    SELECT 'procedure_orphan_patient', 'silver.procedures',
+           COUNT(*), COUNT(*) FILTER (WHERE p.patient_id IS NULL)
+    FROM silver.procedures pr
+    LEFT JOIN silver.patients p ON p.patient_id = pr.patient_id
+    UNION ALL
+    SELECT 'procedure_missing_code', 'silver.procedures',
+           COUNT(*), COUNT(*) FILTER (WHERE snomed_code IS NULL)
+    FROM silver.procedures
+    UNION ALL
+    SELECT 'medication_orphan_patient', 'silver.medication_requests',
+           COUNT(*), COUNT(*) FILTER (WHERE p.patient_id IS NULL)
+    FROM silver.medication_requests m
+    LEFT JOIN silver.patients p ON p.patient_id = m.patient_id
+    UNION ALL
+    SELECT 'medication_missing_code', 'silver.medication_requests',
+           COUNT(*), COUNT(*) FILTER (WHERE rxnorm_code IS NULL)
+    FROM silver.medication_requests
+    UNION ALL
+    SELECT 'claim_orphan_patient', 'silver.claims',
+           COUNT(*), COUNT(*) FILTER (WHERE p.patient_id IS NULL)
+    FROM silver.claims c
+    LEFT JOIN silver.patients p ON p.patient_id = c.patient_id
+    UNION ALL
+    SELECT 'claim_orphan_encounter', 'silver.claims',
+           COUNT(*), COUNT(*) FILTER (WHERE e.encounter_id IS NULL)
+    FROM silver.claims c
+    LEFT JOIN silver.encounters e ON e.encounter_id = c.encounter_id
+    UNION ALL
+    SELECT 'claim_negative_amount', 'silver.claims',
+           COUNT(*), COUNT(*) FILTER (WHERE items_total < 0 OR header_total_amount < 0)
+    FROM silver.claims
+    UNION ALL
+    SELECT 'benefit_orphan_claim', 'silver.benefits',
+           COUNT(*), COUNT(*) FILTER (WHERE c.claim_id IS NULL)
+    FROM silver.benefits b
+    LEFT JOIN silver.claims c ON c.claim_id = b.claim_id
+    UNION ALL
+    SELECT 'benefit_orphan_patient', 'silver.benefits',
+           COUNT(*), COUNT(*) FILTER (WHERE p.patient_id IS NULL)
+    FROM silver.benefits b
+    LEFT JOIN silver.patients p ON p.patient_id = b.patient_id
 ) checks;
-
-INSERT INTO silver.data_quality_results
-    (run_at, check_name, table_name, total_rows, failed_rows, status)
-SELECT CURRENT_TIMESTAMP, 'observation_code_not_in_loinc', 'silver.observations',
-       COUNT(*),
-       COUNT(*) FILTER (WHERE l.loinc_num IS NULL),
-       CASE WHEN COUNT(*) FILTER (WHERE l.loinc_num IS NULL) = 0 THEN 'PASS' ELSE 'FAIL' END
-FROM silver.observations o
-LEFT JOIN silver.loinc_codes l ON l.loinc_num = o.code;

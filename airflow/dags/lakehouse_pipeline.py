@@ -20,11 +20,6 @@ def load_bronze():
         raise RuntimeError(result["error"])
 
 
-def run_sql_file(relative_path):
-    sql = (PROJECT / relative_path).read_text()
-    PostgresHook(postgres_conn_id="healthcare_warehouse").run(sql)
-
-
 def load_loinc():
     from health_lakehouse.ingestion.reference_loader import load_reference_csv
 
@@ -37,6 +32,19 @@ def load_loinc():
         raise RuntimeError(result["error"])
 
 
+def run_sql_file(relative_path):
+    sql = (PROJECT / relative_path).read_text()
+    PostgresHook(postgres_conn_id="healthcare_warehouse").run(sql)
+
+
+def sql_task(task_id, path):
+    return PythonOperator(
+        task_id=task_id,
+        python_callable=run_sql_file,
+        op_args=[path],
+    )
+
+
 with DAG(
     dag_id="lakehouse_pipeline",
     start_date=datetime(2026, 1, 1),
@@ -44,29 +52,19 @@ with DAG(
     catchup=False,
 ) as dag:
     bronze = PythonOperator(task_id="load_bronze", python_callable=load_bronze)
-    silver = PythonOperator(
-        task_id="build_silver",
-        python_callable=run_sql_file,
-        op_args=["sql/silver/create_silver.sql"],
-    )
-    quality = PythonOperator(
-        task_id="data_quality_checks",
-        python_callable=run_sql_file,
-        op_args=["sql/silver/data_quality_checks.sql"],
-    )
-    gold = PythonOperator(
-        task_id="build_gold",
-        python_callable=run_sql_file,
-        op_args=["sql/gold/create_gold.sql"],
-    )
-
     loinc_bronze = PythonOperator(task_id="load_loinc_bronze", python_callable=load_loinc)
-    loinc_silver = PythonOperator(
-        task_id="build_loinc_silver",
-        python_callable=run_sql_file,
-        op_args=["sql/silver/create_loinc_silver.sql"],
-    )
 
-    bronze >> silver
+    silver = sql_task("build_silver", "sql/silver/create_silver.sql")
+    clinical = sql_task("build_silver_clinical", "sql/silver/create_silver_clinical.sql")
+    clean = sql_task("clean_descriptions", "sql/silver/clean_descriptions.sql")
+    terminology = sql_task("build_terminology_observed", "sql/silver/create_terminology_observed.sql")
+    billing = sql_task("build_billing", "sql/silver/create_billing.sql")
+    loinc_silver = sql_task("build_loinc_silver", "sql/silver/create_loinc_silver.sql")
+    quality = sql_task("data_quality_checks", "sql/silver/data_quality_checks.sql")
+    gold = sql_task("build_gold", "sql/gold/create_gold.sql")
+    gold_billing = sql_task("build_gold_billing", "sql/gold/create_gold_billing.sql")
+
+    bronze >> silver >> clinical >> clean >> terminology
+    silver >> billing
     loinc_bronze >> loinc_silver
-    [silver, loinc_silver] >> quality >> gold
+    [terminology, loinc_silver, billing] >> quality >> [gold, gold_billing]

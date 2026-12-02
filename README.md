@@ -208,6 +208,9 @@ python -m pytest -v
 ```
 
 The raw data files, LOINC files and all `.env` files are excluded from Git.
+## Billing Data Notes
+
+Claims and benefits come from Synthea and use synthetic US-style amounts in US dollars. They do not represent Nigerian costs. In this data, the claim header total does not equal the sum of the service lines, while the line items match the benefit records exactly, so line-item charges are used as the cost measure. Every payer shows the same 80/20 payment split, which comes from how Synthea writes its records and is not a real payer pattern.
 ## Expected Outcome
 
 The expected outcome is a functional and reproducible healthcare data engineering platform that demonstrates how clinical and healthcare reference data can be ingested, preserved, standardised, validated, integrated, and transformed into reliable datasets for healthcare analytics, operational reporting, and evidence-based decision-making.
