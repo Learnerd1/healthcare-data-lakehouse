@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from airflow import DAG
@@ -61,7 +61,9 @@ def sql_task(task_id, path):
 with DAG(
     dag_id="lakehouse_pipeline",
     start_date=datetime(2026, 1, 1),
-    schedule=None,
+    schedule="@daily",
+    max_active_runs=1,
+    default_args={"retries": 1, "retry_delay": timedelta(minutes=2)},
     catchup=False,
 ) as dag:
     bronze = PythonOperator(task_id="load_bronze", python_callable=load_bronze)

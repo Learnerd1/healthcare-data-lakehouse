@@ -42,3 +42,4 @@ docker/warehouse/.env
 .venv/
 airflow/logs/
 data/raw/
+data/rejected/

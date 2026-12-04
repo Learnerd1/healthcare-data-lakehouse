@@ -1,5 +1,8 @@
 # Healthcare Data Lakehouse
 
+[![checks](https://github.com/Learnerd1/healthcare-data-lakehouse/actions/workflows/checks.yml/badge.svg)](https://github.com/Learnerd1/healthcare-data-lakehouse/actions/workflows/checks.yml)
+
+
 A healthcare data engineering project built with Python, Apache Airflow, PostgreSQL, and Docker. This project demonstrates the design and implementation of an integrated hospital clinical data lakehouse that ingests, preserves, processes, standardises, validates, and integrates healthcare data from multiple sources to support analytics, reporting, and evidence-based decision-making.
 
 ## Overview

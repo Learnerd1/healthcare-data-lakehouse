@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 from sqlalchemy import text
 
+from health_lakehouse.common.rejected import write_rejected
 from health_lakehouse.database.connection import get_engine
 
 INSERT_ROW = text("""
@@ -43,6 +44,7 @@ def load_reference_csv(csv_path, dataset_name, id_column, chunk_size=5000):
         )
 
     received = loaded = rejected = 0
+    rejected_rows = []
     error_message = None
 
     try:
@@ -60,6 +62,9 @@ def load_reference_csv(csv_path, dataset_name, id_column, chunk_size=5000):
                 record_id = record.get(id_column)
                 if not record_id:
                     rejected += 1
+                    rejected_rows.append(
+                        {"reason": f"missing value in {id_column}", "record": record}
+                    )
                     continue
                 rows.append({
                     "batch_id": batch_id,
@@ -72,6 +77,7 @@ def load_reference_csv(csv_path, dataset_name, id_column, chunk_size=5000):
                     conn.execute(INSERT_ROW, rows)
                 loaded += len(rows)
             print(f"loaded {loaded} so far", flush=True)
+        write_rejected(dataset_name, csv_path.name, rejected_rows)
         status = "COMPLETED"
     except Exception as error:
         status = "FAILED"
