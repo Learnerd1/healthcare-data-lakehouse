@@ -6,9 +6,12 @@ from health_lakehouse.database.connection import get_engine
 
 @pytest.fixture(scope="module")
 def conn():
-    engine = get_engine()
-    with engine.connect() as connection:
-        yield connection
+    try:
+        connection = get_engine().connect()
+    except Exception as error:
+        pytest.skip(f"warehouse not available: {error}")
+    yield connection
+    connection.close()
 
 
 def scalar(conn, sql):
