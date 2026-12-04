@@ -211,6 +211,9 @@ The raw data files, LOINC files and all `.env` files are excluded from Git.
 ## Billing Data Notes
 
 Claims and benefits come from Synthea and use synthetic US-style amounts in US dollars. They do not represent Nigerian costs. In this data, the claim header total does not equal the sum of the service lines, while the line items match the benefit records exactly, so line-item charges are used as the cost measure. Every payer shows the same 80/20 payment split, which comes from how Synthea writes its records and is not a real payer pattern.
+## Radiology Data Notes
+
+Imaging data comes from the Synthea ImagingStudy resources (977 studies, 249 patients). The data holds study records only (modality, body site, number of image records), with no image files and no radiology reports. All DiagnosticReport resources in this sample are laboratory reports, so they are not used for radiology. Most CT studies belong to a small number of patients, so imaging counts are better read as patients and studies than as image records.
 ## Expected Outcome
 
 The expected outcome is a functional and reproducible healthcare data engineering platform that demonstrates how clinical and healthcare reference data can be ingested, preserved, standardised, validated, integrated, and transformed into reliable datasets for healthcare analytics, operational reporting, and evidence-based decision-making.

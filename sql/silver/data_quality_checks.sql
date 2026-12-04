@@ -117,3 +117,28 @@ FROM (
     FROM silver.benefits b
     LEFT JOIN silver.patients p ON p.patient_id = b.patient_id
 ) checks;
+
+INSERT INTO silver.data_quality_results
+    (run_at, check_name, table_name, total_rows, failed_rows, status)
+SELECT CURRENT_TIMESTAMP, check_name, table_name, total_rows, failed_rows,
+       CASE WHEN failed_rows = 0 THEN 'PASS' ELSE 'FAIL' END
+FROM (
+    SELECT 'imaging_orphan_patient' AS check_name, 'silver.imaging_studies' AS table_name,
+           COUNT(*) AS total_rows, COUNT(*) FILTER (WHERE p.patient_id IS NULL) AS failed_rows
+    FROM silver.imaging_studies s
+    LEFT JOIN silver.patients p ON p.patient_id = s.patient_id
+    UNION ALL
+    SELECT 'imaging_orphan_encounter', 'silver.imaging_studies',
+           COUNT(*), COUNT(*) FILTER (WHERE e.encounter_id IS NULL)
+    FROM silver.imaging_studies s
+    LEFT JOIN silver.encounters e ON e.encounter_id = s.encounter_id
+    UNION ALL
+    SELECT 'imaging_series_missing_modality', 'silver.imaging_series',
+           COUNT(*), COUNT(*) FILTER (WHERE modality IS NULL)
+    FROM silver.imaging_series
+    UNION ALL
+    SELECT 'bronze_silver_imaging_count', 'silver.imaging_studies',
+           (SELECT COUNT(*) FROM bronze.fhir_resources WHERE resource_type = 'ImagingStudy'),
+           ABS((SELECT COUNT(*) FROM bronze.fhir_resources WHERE resource_type = 'ImagingStudy')
+               - (SELECT COUNT(*) FROM silver.imaging_studies))
+) checks;

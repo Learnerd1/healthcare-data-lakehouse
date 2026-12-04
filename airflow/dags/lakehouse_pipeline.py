@@ -65,6 +65,10 @@ with DAG(
     gold_billing = sql_task("build_gold_billing", "sql/gold/create_gold_billing.sql")
 
     bronze >> silver >> clinical >> clean >> terminology
+    imaging = sql_task("build_imaging", "sql/silver/create_imaging.sql")
+    gold_imaging = sql_task("build_gold_imaging", "sql/gold/create_gold_imaging.sql")
+
     silver >> billing
+    silver >> imaging
     loinc_bronze >> loinc_silver
-    [terminology, loinc_silver, billing] >> quality >> [gold, gold_billing]
+    [terminology, loinc_silver, billing, imaging] >> quality >> [gold, gold_billing, gold_imaging]
