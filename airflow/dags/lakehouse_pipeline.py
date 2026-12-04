@@ -2,6 +2,7 @@ from datetime import datetime
 from pathlib import Path
 
 from airflow import DAG
+from airflow.exceptions import AirflowException
 from airflow.operators.python import PythonOperator
 from airflow.providers.postgres.hooks.postgres import PostgresHook
 
@@ -35,6 +36,18 @@ def load_loinc():
 def run_sql_file(relative_path):
     sql = (PROJECT / relative_path).read_text()
     PostgresHook(postgres_conn_id="healthcare_warehouse").run(sql)
+
+
+def check_quality_gate():
+    hook = PostgresHook(postgres_conn_id="healthcare_warehouse")
+    failed, total = hook.get_first(
+        "SELECT COUNT(*) FILTER (WHERE status = 'FAIL'), COUNT(*) "
+        "FROM silver.data_quality_results "
+        "WHERE run_at = (SELECT MAX(run_at) FROM silver.data_quality_results)"
+    )
+    print(f"quality checks: {total}, failed: {failed}")
+    if failed > 0:
+        raise AirflowException(f"{failed} data quality checks failed. Gold was not built.")
 
 
 def sql_task(task_id, path):
@@ -71,4 +84,6 @@ with DAG(
     silver >> billing
     silver >> imaging
     loinc_bronze >> loinc_silver
-    [terminology, loinc_silver, billing, imaging] >> quality >> [gold, gold_billing, gold_imaging]
+    [terminology, loinc_silver, billing, imaging] >> quality
+    gate = PythonOperator(task_id="quality_gate", python_callable=check_quality_gate)
+    quality >> gate >> [gold, gold_billing, gold_imaging]
