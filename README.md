@@ -139,34 +139,34 @@ healthcare-data-lakehouse/
 
 ## Project Status
 
-**Currently under development.** Working so far:
+**The core pipeline is complete. NHFR ingestion is deferred (API key requested, not yet received).**
 
-- Git and GitHub repository.
-- PostgreSQL 16 warehouse in Docker with Bronze, Silver and Gold schemas.
-- Python connection module, FHIR loader and reference data (CSV) loader.
-- Bronze ingestion of Synthea FHIR R4 (1,000 patient sample) and the LOINC table.
-- Silver tables for patients, encounters, observations, patient metrics and LOINC codes.
-- 12 data quality checks, with results saved in the database.
-- Gold reporting tables used by a Power BI dashboard.
-- Apache Airflow DAG that runs the whole pipeline.
-- Pytest tests against the warehouse.
+Working:
 
-Still to do:
+- Docker PostgreSQL warehouse with Bronze, Silver and Gold schemas.
+- Python loaders for FHIR bundles and CSV reference data. Rejected records are saved to `data/rejected`.
+- Bronze: Synthea FHIR R4 1K sample (1,180 patients) and the LOINC table.
+- Silver: patients, encounters, observations, conditions, procedures, medications, claims, benefits, imaging and LOINC codes.
+- 27 data quality checks, and a quality gate that stops the pipeline before Gold when a check fails.
+- 12 Gold tables for the Power BI dashboard (dashboard in progress).
+- Apache Airflow DAG that runs the whole pipeline daily.
+- Pytest tests (database tests are skipped when no warehouse is running) and GitHub Actions checks.
 
-- NHFR facility data ingestion (API access requested).
-- SNOMED CT integration (licence to be checked).
-- More Silver and Gold models (conditions, procedures, medications).
-- Documentation of the data model and pipeline.
+Not done yet:
+
+- NHFR facility data (waiting for API access).
+- Validation against the official SNOMED CT release. The licence was not obtained on purpose.
+- ICD classification, left out for now.
+- Dashboard polish.
 
 ## Current Results
 
 | Layer | Content |
 |---|---|
-| Bronze | 527,113 Synthea FHIR resources from 1,180 patient files, and 112,405 LOINC records. Every load is logged in `bronze.ingestion_batches`. |
-| Silver | 1,180 patients, 46,868 encounters, 259,929 observations, 112,405 LOINC codes. |
-| Data quality | 12 checks (missing values, orphan records, date order, Bronze to Silver counts, LOINC code match). All passed on the latest run. |
-| Gold | `patient_summary`, `patient_demographics` and `encounters_monthly`. |
-
+| Bronze | About 527,000 Synthea FHIR resources from 1,180 patient files, and 112,405 LOINC records. Every load is logged in `bronze.ingestion_batches`. |
+| Silver | 1,180 patients, 46,868 encounters, 259,929 observations, plus conditions, procedures, medications, claims, benefits, imaging studies and LOINC codes. |
+| Data quality | 27 checks (missing values, orphan records, date order, Bronze to Silver counts, LOINC code match, billing and imaging links). All passed on the latest run. |
+| Gold | 12 reporting tables for patients, visits, conditions, medications, billing and imaging. |
 ## Getting Started
 
 Requirements: Docker Desktop, Python 3.12 or later, PowerShell.
@@ -221,6 +221,13 @@ Imaging data comes from the Synthea ImagingStudy resources (977 studies, 249 pat
 
 The full list of tables and columns is in [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md).
 
+## Limitations
+
+- The clinical data is synthetic (Synthea). It does not represent Nigeria's patient population, and costs are synthetic US-style amounts in US dollars.
+- There are no privacy or access controls, because no real patient data is used.
+- The project runs on one machine with local Docker containers. Passwords and keys in the Compose files are local placeholders, not real secrets.
+- Patients come with one clean ID each, so patient matching across systems is not covered.
+- Terminology work covers LOINC only.
 ## Expected Outcome
 
 The expected outcome is a functional and reproducible healthcare data engineering platform that demonstrates how clinical and healthcare reference data can be ingested, preserved, standardised, validated, integrated, and transformed into reliable datasets for healthcare analytics, operational reporting, and evidence-based decision-making.
