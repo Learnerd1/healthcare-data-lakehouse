@@ -58,6 +58,46 @@ Clinical terminology integration is supported through **SNOMED CT** and **LOINC*
 
 **Docker and Docker Compose** provide containerisation and service management to support a reproducible development environment.
 
+## Architecture Diagram
+
+```mermaid
+%%{init: {'theme':'neutral'}}%%
+flowchart LR
+    subgraph SRC["Sources"]
+        S1["Synthea FHIR R4 bundles (JSON)"]
+        S2["LOINC table (CSV)"]
+        S3["NHFR API (planned)"]
+    end
+
+    subgraph ING["Python loaders"]
+        L1["fhir_loader"]
+        L2["reference_loader"]
+        REJ["data/rejected (bad records)"]
+    end
+
+    subgraph WH["PostgreSQL warehouse (Docker)"]
+        B["Bronze<br/>raw FHIR JSON, reference records, ingestion log"]
+        S["Silver<br/>patients, encounters, observations, conditions, procedures, medications, claims, benefits, imaging, LOINC codes"]
+        Q["Data quality checks (27) and quality gate"]
+        G["Gold<br/>12 reporting tables"]
+    end
+
+    AF["Apache Airflow<br/>lakehouse_pipeline (daily)"]
+    BI["Power BI"]
+
+    S1 --> L1 --> B
+    S2 --> L2 --> B
+    S3 -.-> B
+    L1 --> REJ
+    L2 --> REJ
+    B --> S --> Q --> G --> BI
+    AF -.->|"runs and orders every step"| L1
+    AF -.-> S
+    AF -.-> Q
+    AF -.-> G
+```
+
+Each layer keeps its source: every Silver row carries the `bronze_id` of the raw resource it came from. The dotted NHFR line is planned and not built yet.
 ## Tech Stack
 
 | Technology | Application |
